@@ -4,7 +4,7 @@ import torch
 import torch.nn.functional as F
 from architecture.transformer_blocks import TransformerModel
 from tokenizers import Tokenizer
-from config import hyperparms, persona
+from config import api_model, persona
 
 app = FastAPI(title="SLM API")
 
@@ -13,11 +13,11 @@ app = FastAPI(title="SLM API")
 device = torch.device("cpu")
 print(f"Loading model on {device}...")
 
-tokenizer = Tokenizer.from_file("models/tokenizer-v2.json")
+tokenizer = Tokenizer.from_file(api_model["tokenizer"])
 vocab_size = tokenizer.get_vocab_size()
 
-model = TransformerModel(vocab_size=hyperparms["vocab_size"], d_ff=hyperparms["d_ff"], d_model=hyperparms["d_model"], num_heads=hyperparms["num_heads"], num_layers=hyperparms["num_layers"], max_len=256) #max_len=hyperparms["max_len"])
-model.load_state_dict(torch.load("models/custom_model-v2.pt", map_location=device, weights_only=True))
+model = TransformerModel(vocab_size=api_model["vocab_size"], d_ff=api_model["d_ff"], d_model=api_model["d_model"], num_heads=api_model["num_heads"], num_layers=api_model["num_layers"], max_len=api_model["max_len"])
+model.load_state_dict(torch.load(api_model["checkpoint"], map_location=device, weights_only=True))
 model.to(device)
 model.eval()
 
@@ -113,7 +113,7 @@ def api_generate_text(prompt: str, max_new_tokens: int, temperature: float):
             next_token_tensor = torch.tensor([[next_token_id]], dtype=torch.long).to(device)
             input_ids = torch.cat([input_ids, next_token_tensor], dim=1)
             
-            if input_ids.size(1) >= hyperparms["max_len"]:
+            if input_ids.size(1) >= api_model["max_len"]:
                 break
                 
     # API CHANGE: Return the string instead of printing it!
