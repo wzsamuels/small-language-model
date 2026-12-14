@@ -1,0 +1,15 @@
+# Minimal dependencies for running the inference API (api.py) on CPU.
+# Install with: pip install -r requirements-api.txt
+# Run with:     uvicorn api:app --host 127.0.0.1 --port 8000
+#
+# Training and data-prep dependencies (datasets, pandas, pyarrow, CUDA, etc.)
+# live in requirements.txt and are not needed here.
+
+# CPU-only PyTorch build: skips the multi-GB CUDA/NVIDIA packages.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.12.1+cpu
+
+tokenizers==0.23.1
+fastapi==0.139.0
+pydantic==2.13.4
+uvicorn==0.51.0
