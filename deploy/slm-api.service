@@ -1,0 +1,64 @@
+# systemd unit for the SLM API (small-language-model) on the home server.
+# Setup: markov-api/docs/home-server.md.
+# Install: sudo cp deploy/slm-api.service /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable --now slm-api
+#
+# Runs as the unprivileged `chatbot` user, listens on 127.0.0.1 only, runs the
+# model on the CPU, writes nothing. It has no secrets and no environment file.
+
+[Unit]
+Description=Small language model text API (small-language-model)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=chatbot
+Group=chatbot
+WorkingDirectory=/srv/chatbot/small-language-model
+# Show print() output in the journal straight away.
+Environment=PYTHONUNBUFFERED=1
+# The filesystem is read-only here, so don't try to write __pycache__.
+Environment=PYTHONDONTWRITEBYTECODE=1
+# CPU threads per request. Also keeps the process well under TasksMax.
+Environment=OMP_NUM_THREADS=4
+# Start Python, not venv/bin/uvicorn: SELinux doesn't let systemd execute
+# scripts stored under /srv, but venv/bin/python links to /usr/bin/python3.13.
+ExecStart=/srv/chatbot/small-language-model/venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+
+# Resource limits: a flood of requests can't take the whole machine.
+MemoryMax=2G
+TasksMax=64
+
+# Sandboxing. The service sees the filesystem read-only, can't see /home,
+# /root or other processes, and can only talk over loopback.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+IPAddressDeny=any
+IPAddressAllow=localhost
+# Not set: MemoryDenyWriteExecute=yes can break PyTorch's JIT-compiled kernels.
+
+[Install]
+WantedBy=multi-user.target
